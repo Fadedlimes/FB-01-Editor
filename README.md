@@ -45,7 +45,7 @@ npm run build
 
 ## MIDI Setup
 
-Connect a U2MIDI Pro or any class-compliant USB MIDI interface (ALSA on Linux). Select the output and input ports in the toolbar. Auto-Sync sends real-time SysEx on parameter changes. On desktop, MIDI SysEx permissions are granted automatically by the Electron shell.
+Connect any class-compliant USB MIDI interface (ALSA on Linux). Select the output and input ports in the toolbar. Auto-Sync sends real-time SysEx on parameter changes. On desktop, MIDI SysEx permissions are granted automatically by the Electron shell.
 
 ## Keyboard Shortcuts
 
