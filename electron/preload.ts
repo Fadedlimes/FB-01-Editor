@@ -1,0 +1,7 @@
+import { contextBridge, ipcRenderer } from 'electron';
+
+contextBridge.exposeInMainWorld('fb01Api', {
+  openSyxFiles: async () => ipcRenderer.invoke('syx:openFiles'),
+  openSyxFolder: async () => ipcRenderer.invoke('syx:openFolder'),
+  saveSyxFile: async (defaultFilename: string, bytes: Uint8Array) => ipcRenderer.invoke('syx:saveFile', defaultFilename, Array.from(bytes)),
+});

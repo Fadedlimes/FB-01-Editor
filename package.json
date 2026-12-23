@@ -1,0 +1,41 @@
+{
+  "name": "fb01-editor",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Visual editor and live FM waveform studio for the Yamaha FB-01 4-operator FM synthesizer",
+  "author": "Fadedlimes",
+  "license": "MIT",
+  "repository": "https://github.com/Fadedlimes/FB-01-Editor",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && tsc -p tsconfig.electron.json && node -e \"const fs=require('fs');for(const f of ['main','preload']){if(fs.existsSync('dist-electron/'+f+'.js'))fs.renameSync('dist-electron/'+f+'.js','dist-electron/'+f+'.cjs');}\" && vite build",
+    "lint": "oxlint",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "dev:electron": "vite & electron .",
+    "start": "npm run build && electron .",
+    "app": "electron ."
+  },
+  "dependencies": {
+    "@fontsource/michroma": "^5.3.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@testing-library/jest-dom": "^6.9.1",
+    "@testing-library/react": "^16.3.3",
+    "@types/electron": "^1.4.38",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "electron": "^41.7.1",
+    "jsdom": "^29.1.1",
+    "oxlint": "^1.98.0",
+    "typescript": "~7.1.2",
+    "vite": "^8.4.5",
+    "vitest": "^4.1.12"
+  },
+  "main": "dist-electron/main.cjs"
+}
