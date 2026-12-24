@@ -88,4 +88,10 @@ git tag v1.0.0 && git push --tags
 
 This triggers the 3-OS GitHub Actions release workflow.
 
+## What's New in v1.1.0
+
+- **Multi-select patch checkboxes** (+ Shift+Click range select, `Sel First 48` / `Sel None`, Bank Name) for building custom 48-voice `.syx` banks (auto-pads `< 48` with `Init`).
+- **Paced 49-chunk Send Bank 1 (A) / Bank 2 (B)** upload via `@julusian/midi` (`120 ms` per packet, live progress, pauses `THRU` / `Auto-Sync` during transfer).
+- **MIDI Clock (`0xF8`) and Active Sensing (`0xFE`)** filtering in the MIDI Log.
+
 MIT — see [LICENSE](./LICENSE).

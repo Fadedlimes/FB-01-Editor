@@ -53,6 +53,7 @@ export class MockMidiTransport implements MidiTransport {
   }
   selectThruInput(id: string | null) { this.thruInputId = id; }
   getSelectedOutputId(): string | null { return this.outputId; }
+  getSelectedOutputName(): string | null { return this.output?.name ?? null; }
   getSelectedInputId(): string | null { return this.inputId; }
   getSelectedThruInputId(): string | null { return this.thruInputId; }
   sendSysEx(bytes: Uint8Array, desc?: string): void {
@@ -130,6 +131,8 @@ export class WebMidiTransport implements MidiTransport {
     if (this.input) {
       this.input.onmidimessage = (e: any) => {
         const bytes = new Uint8Array(e.data);
+        // Skip MIDI Real-Time clock (0xF8) and active sensing (0xFE) spam.
+        if (bytes.length && (bytes[0] === 0xF8 || bytes[0] === 0xFE)) return;
         this.msgCb?.(bytes);
         const entry: TxLogEntry = { ts: Date.now(), dir: 'RX', desc: 'MIDI', hex: Array.from(bytes).map((b: number) => b.toString(16).padStart(2, '0')).join(' ') };
         this.log.push(entry); if (this.log.length > 256) this.log.shift();
@@ -145,6 +148,9 @@ export class WebMidiTransport implements MidiTransport {
     if (this.thruInput) {
       this.thruInput.onmidimessage = (e: any) => {
         const bytes = new Uint8Array(e.data);
+        if (bytes.length && (bytes[0] === 0xF8 || bytes[0] === 0xFE)) return;
+        // Pause THRU during an active bank upload.
+        if ((window as any)?.__fb01UploadingBank) return;
         if (bytes.length && bytes[0] >= 0x80 && bytes[0] <= 0xEF) {
           try { this.output?.send(bytes); } catch (err) { /* */ }
           const entry: TxLogEntry = { ts: Date.now(), dir: 'TX', desc: 'THRU ' + Array.from(bytes).map((b:number)=>b.toString(16).padStart(2,'0')).join(' '), hex: Array.from(bytes).map((b:number)=>b.toString(16).padStart(2,'0')).join(' ') };
@@ -154,6 +160,7 @@ export class WebMidiTransport implements MidiTransport {
     }
   }
   getSelectedOutputId(): string | null { return this.outputId; }
+  getSelectedOutputName(): string | null { return this.output?.name ?? null; }
   getSelectedInputId(): string | null { return this.inputId; }
   getSelectedThruInputId(): string | null { return this.thruInputId; }
   sendSysEx(bytes: Uint8Array, desc?: string): void {

@@ -1,7 +1,7 @@
 {
   "name": "fb01-editor",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Visual editor and live FM waveform studio for the Yamaha FB-01 4-operator FM synthesizer",
   "author": "Fadedlimes",
   "license": "MIT",
@@ -23,6 +23,7 @@
   },
   "dependencies": {
     "@fontsource/michroma": "^5.3.1",
+    "@julusian/midi": "^3.9.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
@@ -55,18 +56,31 @@
       "dist-electron/**/*",
       "package.json"
     ],
+    "asarUnpack": [
+      "node_modules/@julusian/midi/prebuilds/**",
+      "node_modules/@julusian/midi/build/**"
+    ],
     "linux": {
-      "target": ["AppImage", "deb"],
+      "target": [
+        "AppImage",
+        "deb"
+      ],
       "category": "AudioVideo",
       "icon": "build/icon.png",
       "maintainer": "Fadedlimes <fadedlimes@users.noreply.github.com>"
     },
     "win": {
-      "target": ["nsis", "portable"],
+      "target": [
+        "nsis",
+        "portable"
+      ],
       "icon": "build/icon.png"
     },
     "mac": {
-      "target": ["dmg", "zip"],
+      "target": [
+        "dmg",
+        "zip"
+      ],
       "category": "public.app-category.music",
       "icon": "build/icon.png"
     }

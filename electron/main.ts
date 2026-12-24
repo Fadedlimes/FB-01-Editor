@@ -1,6 +1,7 @@
 import { app, BrowserWindow, session, dialog, ipcMain } from 'electron';
 import * as path from 'node:path';
 import * as fs from 'node:fs';
+import { Output } from '@julusian/midi';
 
 let mainWindow: BrowserWindow | null = null;
 
@@ -56,6 +57,40 @@ app.whenReady().then(() => {
     if (r.canceled || !r.filePath) return null;
     fs.writeFileSync(r.filePath, new Uint8Array(bytes));
     return r.filePath;
+  });
+
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+  ipcMain.handle('midi:sendBankPaced', async (event, payload: { portName: string; bytes: number[]; delayMs?: number }) => {
+    const delayMs = payload.delayMs ?? 120;
+    const bytes = new Uint8Array(payload.bytes);
+    // split into 49 packets
+    const packets: Buffer[] = [];
+    packets.push(Buffer.from(bytes.slice(0, 74)));
+    for (let i = 0; i < 47; i++) packets.push(Buffer.from(bytes.slice(74 + i * 131, 74 + (i + 1) * 131)));
+    packets.push(Buffer.from(bytes.slice(74 + 47 * 131)));
+    const total = packets.length;
+    // fuzzy find port
+    const out = new Output();
+    let portIndex = -1;
+    for (let i = 0; i < out.getPortCount(); i++) {
+      const name = out.getPortName(i);
+      const base = name.replace(/\s+\d+:\d+$/, '');
+      const req = payload.portName;
+      if (name === req || base === req || name.includes(req) || req.includes(base)) { portIndex = i; break; }
+    }
+    if (portIndex < 0) throw new Error('MIDI output port not found: ' + payload.portName);
+    out.openPort(portIndex);
+    try {
+      for (let i = 0; i < packets.length; i++) {
+        out.sendMessage(packets[i]);
+        event.sender.send('midi:bankProgress', { current: i + 1, total, done: i === packets.length - 1 });
+        if (i < packets.length - 1) await sleep(delayMs);
+      }
+    } finally {
+      try { out.closePort(); } catch {}
+    }
+    return { ok: true };
   });
 
   createWindow();

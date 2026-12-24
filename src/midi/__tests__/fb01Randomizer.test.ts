@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { ALGORITHM_TOPOLOGIES } from '../fb01Model';
 import { generateRandomVoice, generateRandomBank, encodeBankDump } from '../fb01Randomizer';
+import { createInitVoice } from '../fb01Codec';
 import { parseBankDump } from '../fb01Session';
 import { renderTimePreview } from '../../dsp/fmEngine';
 
@@ -45,5 +46,29 @@ describe('fb01Randomizer', () => {
       expect(Number.isFinite(rms)).toBe(true);
       expect(rms).toBeGreaterThan(0.02);
     }
+  });
+
+  it('encodeBankDump bank 1/2 header bytes and padding', () => {
+    const voices = [createInitVoice()];
+    const b1 = encodeBankDump(voices, { sysChannel: 2, bankNumber: 1, bankName: 'UserBnk' });
+    expect(b1.length).toBe(0x18DB);
+    expect(b1[0]).toBe(0xF0); expect(b1[1]).toBe(0x43); expect(b1[2]).toBe(0x75);
+    expect(b1[3]).toBe(2); expect(b1[6]).toBe(1); expect(b1[7]).toBe(0); expect(b1[8]).toBe(0x40);
+    let hsum = 0; for (let x = 9; x < 9 + 64; x++) hsum += b1[x];
+    expect(b1[73]).toBe((-hsum) & 0x7F);
+    const off = 74; let vsum = 0; for (let x = 0; x < 128; x++) vsum += b1[off + 2 + x];
+    expect(b1[off + 0x82]).toBe((-vsum) & 0x7F);
+    const b2 = encodeBankDump(voices, { sysChannel: 2, bankNumber: 2, bankName: 'UserBnk' });
+    expect(b2[6]).toBe(2);
+    const parsed = parseBankDump(b1);
+    expect(parsed.length).toBe(48);
+  });
+
+  it('encodeBankDump pads 5 voices to 48', () => {
+    const voices = Array.from({ length: 5 }, () => createInitVoice());
+    const bytes = encodeBankDump(voices, { sysChannel: 0, bankNumber: 1, bankName: 'PadTst' });
+    expect(bytes.length).toBe(0x18DB);
+    const parsed = parseBankDump(bytes);
+    expect(parsed.length).toBe(48);
   });
 });

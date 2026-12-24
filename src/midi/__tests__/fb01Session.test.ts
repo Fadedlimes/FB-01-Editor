@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { MockMidiTransport } from '../midiTransport';
-import { requestVoiceDump, uploadVoice, sendVoiceParam, sendOperatorParam, parseIncomingDump, requestBankDump, setMemoryProtect, parseBankDump } from '../fb01Session';
+import { requestVoiceDump, uploadVoice, sendVoiceParam, sendOperatorParam, parseIncomingDump, requestBankDump, setMemoryProtect, parseBankDump, uploadBank, splitBankIntoPackets } from '../fb01Session';
 import { createInitVoice, encodeVoiceDump } from '../fb01Codec';
 
 describe('fb01Session', () => {
@@ -101,5 +101,35 @@ describe('requestVoiceDump', () => {
     requestVoiceDump(t, 2, 3);
     const b = t.getLog()[0].hex.split(' ').map((x: string) => parseInt(x, 16));
     expect(b).toEqual([0xF0, 0x43, 0x75, 0x02, 0x2B, 0x00, 0x00, 0xF7]);
+  });
+});
+
+
+describe('splitBankIntoPackets', () => {
+  it('splits into 49 packets', () => {
+    const bytes = new Uint8Array(6363);
+    bytes[0]=0xF0; bytes[6362]=0xF7;
+    const pkts = splitBankIntoPackets(bytes);
+    expect(pkts.length).toBe(49);
+    expect(pkts[0].length).toBe(74);
+    for (let i=1;i<48;i++) expect(pkts[i].length).toBe(131);
+    expect(pkts[48].length).toBe(132);
+    const out = new Uint8Array(6363);
+    let off=0;
+    for (const p of pkts) { out.set(p, off); off += p.length; }
+    expect(Array.from(out)).toEqual(Array.from(bytes));
+  });
+});
+describe('uploadBank', () => {
+  it('sends verified 6363-byte bank structure', () => {
+    const t = new MockMidiTransport();
+    const spy = vi.spyOn(t, 'sendSysEx');
+    const voices = [createInitVoice()];
+    uploadBank(t, 1, 2, voices, 'BankB');
+    expect(spy).toHaveBeenCalled();
+    const bytes = spy.mock.calls[0][0] as Uint8Array;
+    expect(bytes.length).toBe(0x18DB);
+    expect(bytes[3]).toBe(1);
+    expect(bytes[6]).toBe(2);
   });
 });

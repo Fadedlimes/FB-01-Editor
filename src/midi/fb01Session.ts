@@ -1,5 +1,6 @@
 import type { MidiTransport } from './midiTransport';
 import { encodeVoiceDump, encodeVoiceParamChange, encodeOperatorParamChange, encodeInstrumentParamChange, encodeConfigParamChange, decodeVoiceDump } from './fb01Codec';
+import { encodeBankDump } from './fb01Randomizer';
 import type { FB01Voice } from './fb01Model';
 
 export function requestVoiceDump(transport: MidiTransport, sysChannel: number, instrument: number): void {
@@ -46,6 +47,42 @@ export function requestBankDump(transport: MidiTransport, sysChannel: number, ba
 
 export function setMemoryProtect(transport: MidiTransport, sysChannel: number, on: boolean): void {
   transport.sendSysEx(new Uint8Array([0xF0, 0x43, 0x75, sysChannel & 0x0F, 0x10, 0x21, on ? 1 : 0, 0xF7]));
+}
+
+export async function uploadBank(transport: MidiTransport, sysChannel: number, bankNumber: number, voices: FB01Voice[], bankName?: string, onProgress?: (current: number, total: number, done: boolean) => void): Promise<void> {
+  const bytes = encodeBankDump(voices, { sysChannel, bankNumber, bankName });
+  const api = typeof window !== 'undefined' ? (window as any).fb01Api : null;
+  if (api?.sendBankPaced) {
+    const portName = (transport as any).getSelectedOutputName?.() ?? transport.getSelectedOutputId?.() ?? '';
+    if (typeof window !== 'undefined') (window as any).__fb01UploadingBank = true;
+    const off = api.onBankProgress ? api.onBankProgress((p: any) => { onProgress?.(p.current, p.total, !!p.done); }) : () => {};
+    try {
+      await api.sendBankPaced({ portName, bytes: Array.from(bytes), delayMs: 120 });
+      onProgress?.(49, 49, true);
+    } catch (e) {
+      const entry = { ts: Date.now(), dir: 'ERR', desc: `Bank upload failed: ${String(e)}`, hex: '' } as any;
+      try { (transport as any).logCb?.(entry); } catch {}
+      throw e;
+    } finally {
+      if (typeof off === 'function') off();
+      if (typeof window !== 'undefined') {
+        setTimeout(() => { (window as any).__fb01UploadingBank = false; }, 2000);
+      }
+    }
+    await new Promise((r) => setTimeout(r, 300));
+  } else {
+    transport.sendSysEx(bytes, `Send Bank ${bankNumber} (48 voices)`);
+  }
+}
+
+export function splitBankIntoPackets(bankBytes: Uint8Array): Uint8Array[] {
+  const packets: Uint8Array[] = [];
+  packets.push(bankBytes.slice(0, 74));
+  for (let i = 0; i < 47; i++) {
+    packets.push(bankBytes.slice(74 + i * 131, 74 + (i + 1) * 131));
+  }
+  packets.push(bankBytes.slice(74 + 47 * 131));
+  return packets;
 }
 
 export function parseBankDump(bytes: Uint8Array): FB01Voice[] {

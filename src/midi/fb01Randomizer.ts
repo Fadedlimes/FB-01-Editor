@@ -1,5 +1,5 @@
 import type { FB01Voice, FB01Operator } from '../midi/fb01Model';
-import { encodeVoiceDump, decodeVoiceDump } from './fb01Codec';
+import { encodeVoiceDump, decodeVoiceDump, createInitVoice } from './fb01Codec';
 import { ALGORITHM_TOPOLOGIES } from '../midi/fb01Model';
 
 const ARCHETYPES = ['Bass', 'Keys', 'Brass', 'Pad', 'Pluck', 'Bell'] as const;
@@ -150,13 +150,20 @@ export function generateRandomBank(): FB01Voice[] {
   return out;
 }
 
-export function encodeBankDump(voices: FB01Voice[], sysChannel: number = 0): Uint8Array {
+export function encodeBankDump(voices: FB01Voice[], opts?: number | { sysChannel?: number; bankNumber?: number; bankName?: string }): Uint8Array {
+  const options = typeof opts === 'number' ? { sysChannel: opts } : (opts || {});
+  const sysChannel = (options.sysChannel ?? 0) & 0x0F;
+  const bankNumber = options.bankNumber ?? 0;
+  const bankName = (options.bankName ?? 'none').toString();
+  if (voices.length > 48) throw new Error('Max 48 patches per FB-01 bank');
+  const padded: FB01Voice[] = [...voices];
+  while (padded.length < 48) padded.push(createInitVoice());
   const buf = new Uint8Array(0x18DB);
-  buf[0] = 0xF0; buf[1] = 0x43; buf[2] = 0x75; buf[3] = sysChannel & 0x0F;
-  buf[4] = 0x00; buf[5] = 0x00; buf[6] = 0x00; buf[7] = 0x00; buf[8] = 0x40;
-  const name = 'none';
+  buf[0] = 0xF0; buf[1] = 0x43; buf[2] = 0x75; buf[3] = sysChannel;
+  buf[4] = 0x00; buf[5] = 0x00; buf[6] = bankNumber & 0x7F; buf[7] = 0x00; buf[8] = 0x40;
+  const name = bankName.padEnd(8, ' ').slice(0, 8);
   for (let i = 0; i < 8; i++) {
-    const ch = i < name.length ? name.charCodeAt(i) : 32;
+    const ch = name.charCodeAt(i) & 0x7F;
     buf[9 + i * 2] = ch & 0x0F;
     buf[9 + i * 2 + 1] = (ch >> 4) & 0x0F;
   }
@@ -167,7 +174,7 @@ export function encodeBankDump(voices: FB01Voice[], sysChannel: number = 0): Uin
   for (let v = 0; v < 48; v++) {
     const vb = base + v * 0x83;
     buf[vb] = 0x01; buf[vb + 1] = 0x00;
-    const voiceBytes = encodeVoiceDump(voices[v], sysChannel);
+    const voiceBytes = encodeVoiceDump(padded[v], sysChannel);
     for (let x = 0; x < 128; x++) buf[vb + 2 + x] = voiceBytes[9 + x];
     let vsum = 0;
     for (let x = 0; x < 128; x++) vsum += buf[vb + 2 + x];

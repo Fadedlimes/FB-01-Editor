@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { WebMidiTransport, MockMidiTransport } from './midi/midiTransport';
 import { FMAudioSynth } from './dsp/fmAudioSynth';
 import { ThrottledSysExQueue } from './midi/sysexQueue';
-import { parseIncomingDump, parseBankDump } from './midi/fb01Session';
+import { parseIncomingDump, parseBankDump, uploadBank } from './midi/fb01Session';
 import { decodeVoiceDump, encodeVoiceDump } from './midi/fb01Codec';
 import { getLog } from './midi/midiLogStore';
 import '@fontsource/michroma/400.css';
@@ -24,6 +24,7 @@ const OP_COLORS = ['#3fd0ba', '#e8709c', '#e8b84a', '#b9a6e8'];
 
 export default function App() {
   const [voice, setVoice] = useState<FB01Voice>(() => createInitVoice());
+  const [activePatchId, setActivePatchId] = useState<string | null>(null);
   const [patches, setPatches] = useState<any[]>([]);
   const [autoSync, setAutoSync] = useState(false);
   const [audioOn, setAudioOn] = useState(false);
@@ -43,6 +44,7 @@ export default function App() {
   useEffect(() => { audioSynth.setVoice(voice); }, [audioSynth, voice]);
 
   useEffect(() => {
+    if ((window as any).__fb01UploadingBank) return;
     if (!autoSync || !prevVoice) { setPrevVoice(voice); return; }
     // diff raw params
     // compute true raw params via encodeVoiceDump
@@ -76,7 +78,7 @@ export default function App() {
         if (v) { setVoice(v); setModified(false); }
       } else {
         const vs = parseBankDump(bytes);
-        if (vs.length) { setPatches((prev) => [...prev, ...vs.map((v, i) => ({ name: v.name.trim() || `Voice ${i}`, bytes: encodeVoiceDump(v, sysChannel) }))]); }
+        if (vs.length) { setPatches((prev) => [...prev, ...vs.map((v, i) => ({ id: `bank-${Date.now()}-${i}`, name: v.name.trim() || `Voice ${i}`, bytes: encodeVoiceDump(v, sysChannel) }))]); }
       }
     });
   }, [transport]);
@@ -85,7 +87,7 @@ export default function App() {
     const all: any[] = [];
     for (const f of files) {
       const voices = extractVoicesFromBytes(new Uint8Array(f.bytes));
-      for (const v of voices) all.push({ name: v.name, bytes: v.bytes });
+      for (const v of voices) all.push({ id: `patch-${Date.now()}-${all.length}`, name: v.name, bytes: v.bytes });
     }
     if (all.length) setPatches((prev) => [...prev, ...all]);
   }, []);
@@ -108,6 +110,7 @@ export default function App() {
       const v = decodeVoiceDump(new Uint8Array(p.bytes));
       setVoice(v);
       setModified(false);
+      if (p?.id) setActivePatchId(p.id);
     } catch {}
   }, []);
 
@@ -150,19 +153,25 @@ export default function App() {
 
   const handleRandomBank = () => {
     const voices = generateRandomBank();
-    const patches = voices.map((v, i) => ({ name: v.name.trim() || `Random ${i}`, bytes: encodeVoiceDump(v, sysChannel), algorithm: v.algorithm }));
+    const patches = voices.map((v, i) => ({ id: `rand-${Date.now()}-${i}`, name: v.name.trim() || `Random ${i}`, bytes: encodeVoiceDump(v, sysChannel), algorithm: v.algorithm }));
     setPatches((prev) => [...prev, ...patches]);
   };
 
-  const handleExportBank = async () => {
+  const handleExportBank = async (selected: any[], bankName: string) => {
     const api = (window as any).fb01Api;
-    const bytes = encodeBankDump(patches.map((p: any) => { try { return decodeVoiceDump(new Uint8Array(p.bytes)); } catch { return createInitVoice(); } }), sysChannel);
-    if (api) await api.saveSyxFile('random_bank.syx', bytes);
+    const voices = selected.map((p: any) => { try { return decodeVoiceDump(new Uint8Array(p.bytes)); } catch { return createInitVoice(); } });
+    const bytes = encodeBankDump(voices, { sysChannel, bankNumber: 0, bankName });
+    if (api) await api.saveSyxFile((bankName || 'bank') + '.syx', bytes);
     else {
       const blob = new Blob([bytes as any], { type: 'application/octet-stream' });
       const url = URL.createObjectURL(blob);
-      const a = document.createElement('a'); a.href = url; a.download = 'random_bank.syx'; a.click();
+      const a = document.createElement('a'); a.href = url; a.download = (bankName || 'bank') + '.syx'; a.click();
     }
+  };
+
+  const handleSendBank = async (bankNumber: number, selected: any[], bankName: string, onProgress?: (current: number, total: number, done: boolean) => void) => {
+    const voices = selected.map((p: any) => { try { return decodeVoiceDump(new Uint8Array(p.bytes)); } catch { return createInitVoice(); } });
+    await uploadBank(transport, sysChannel, bankNumber, voices, bankName, onProgress);
   };
 
   return (
@@ -181,7 +190,7 @@ export default function App() {
         transport={transport}
         onRandomPatch={() => { setVoice(generateRandomVoice()); setModified(true); }}
       />
-      <PatchBrowser patches={patches} onLoad={loadPatch} onOpenFiles={handleOpenFiles} onOpenFolder={handleOpenFolder} onSave={handleSave} onRandomBank={handleRandomBank} onExportBank={handleExportBank} activeName={voice.name.trim()} />
+      <PatchBrowser patches={patches} onLoad={loadPatch} onOpenFiles={handleOpenFiles} onOpenFolder={handleOpenFolder} onSave={handleSave} onRandomBank={handleRandomBank} onExportBank={handleExportBank} onSendBank={handleSendBank} activeId={activePatchId} />
       <div className="main">
         <div className="topband">
           <WaveformPreview voice={voice} />
