@@ -56,6 +56,7 @@
       "dist-electron/**/*",
       "package.json"
     ],
+    "npmRebuild": false,
     "asarUnpack": [
       "node_modules/@julusian/midi/prebuilds/**",
       "node_modules/@julusian/midi/build/**"
