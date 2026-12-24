@@ -1,6 +1,7 @@
 # FB-01 Editor
 
 A dark-mode visual editor and live FM waveform studio for the **Yamaha FB-01** 4-operator FM synthesizer, built with React, TypeScript, Vite, and Electron.
+<img width="1440" height="899" alt="image" src="https://github.com/user-attachments/assets/e1087489-bd77-4df4-b8ce-fdc042111922" />
 
 ## Overview
 
@@ -44,7 +45,7 @@ npm run build
 
 ## MIDI Setup
 
-Connect a U2MIDI Pro or any class-compliant USB MIDI interface (ALSA on Linux). Select the output and input ports in the toolbar. Auto-Sync sends real-time SysEx on parameter changes. On desktop, MIDI SysEx permissions are granted automatically by the Electron shell.
+Connect any class-compliant USB MIDI interface (ALSA on Linux). Select the output and input ports in the toolbar. Auto-Sync sends real-time SysEx on parameter changes. On desktop, MIDI SysEx permissions are granted automatically by the Electron shell.
 
 ## Keyboard Shortcuts
 
