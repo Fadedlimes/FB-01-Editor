@@ -107,8 +107,8 @@ export class WebMidiTransport implements MidiTransport {
     const inputs: MidiPortInfo[] = []; const outputs: MidiPortInfo[] = [];
     this.access.inputs.forEach((p: any) => inputs.push({ id: p.id, name: p.name }));
     this.access.outputs.forEach((p: any) => outputs.push({ id: p.id, name: p.name }));
-    const prefOut = outputs.find((p) => !/through/i.test(p.name)) ?? outputs[0];
-    const prefIn = inputs.find((p) => !/through/i.test(p.name)) ?? inputs[0];
+    const prefOut = outputs.find((p) => !/through|microsoft gs wavetable|iac driver/i.test(p.name)) ?? outputs[0];
+    const prefIn = inputs.find((p) => !/through|microsoft gs wavetable|iac driver/i.test(p.name)) ?? inputs[0];
     if (!this.output && prefOut) this.selectOutput(prefOut.id);
     if (!this.input && prefIn) this.selectInput(prefIn.id);
     this.access.onstatechange = () => { this.listPorts(); };

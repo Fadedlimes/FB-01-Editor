@@ -5,9 +5,11 @@ import * as fs from 'node:fs';
 let mainWindow: BrowserWindow | null = null;
 
 function createWindow() {
+  const iconPath = path.join(__dirname, '../build/icon.png');
   mainWindow = new BrowserWindow({
     width: 1440,
     height: 900,
+    ...(fs.existsSync(iconPath) ? { icon: iconPath } : {}),
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       nodeIntegration: false,
@@ -29,28 +31,38 @@ app.whenReady().then(() => {
   });
 
   ipcMain.handle('syx:openFiles', async () => {
-    const r: any = await dialog.showOpenDialog({ filters: [{ name: 'SysEx', extensions: ['syx'] }], properties: ['openFile', 'multiSelections'] });
+    const r: any = mainWindow
+      ? await dialog.showOpenDialog(mainWindow, { filters: [{ name: 'SysEx', extensions: ['syx'] }], properties: ['openFile', 'multiSelections'] })
+      : await dialog.showOpenDialog({ filters: [{ name: 'SysEx', extensions: ['syx'] }], properties: ['openFile', 'multiSelections'] });
     if (r.canceled || !r.filePaths?.length) return null;
     return r.filePaths.map((p: string) => ({ path: p, filename: path.basename(p), bytes: Array.from(new Uint8Array(fs.readFileSync(p))) }));
   });
   ipcMain.handle('syx:openFolder', async () => {
-    const r: any = await dialog.showOpenDialog({ properties: ['openDirectory'] });
+    const r: any = mainWindow
+      ? await dialog.showOpenDialog(mainWindow, { properties: ['openDirectory'] })
+      : await dialog.showOpenDialog({ properties: ['openDirectory'] });
     if (r.canceled || !r.filePaths?.length) return null;
     const dir = r.filePaths[0];
-    const files = fs.readdirSync(dir).filter((f) => f.endsWith('.syx'));
+    const files = fs.readdirSync(dir).filter((f) => f.toLowerCase().endsWith('.syx'));
     return files.map((f) => {
       const full = path.join(dir, f);
       return { path: full, filename: f, bytes: Array.from(new Uint8Array(fs.readFileSync(full))) };
     });
   });
   ipcMain.handle('syx:saveFile', async (_e, defaultFilename: string, bytes: number[]) => {
-    const r: any = await dialog.showSaveDialog({ defaultPath: defaultFilename, filters: [{ name: 'SysEx', extensions: ['syx'] }] });
+    const r: any = mainWindow
+      ? await dialog.showSaveDialog(mainWindow, { defaultPath: defaultFilename, filters: [{ name: 'SysEx', extensions: ['syx'] }] })
+      : await dialog.showSaveDialog({ defaultPath: defaultFilename, filters: [{ name: 'SysEx', extensions: ['syx'] }] });
     if (r.canceled || !r.filePath) return null;
     fs.writeFileSync(r.filePath, new Uint8Array(bytes));
     return r.filePath;
   });
 
   createWindow();
+
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+  });
 
   if (process.env.FB01_SMOKE_TEST === '1') {
     mainWindow!.webContents.on('did-finish-load', async () => {

@@ -58,6 +58,33 @@ Mini keyboard: `A W S E D F T G Y H U J K` (2 octaves). The **Panic** button sen
 - Vitest + Testing Library
 - No audio samples — a lightweight TypeScript FM engine renders the previews
 
-## License
+## Download & Install (No Coding Required)
+
+Prebuilt installers are available on the [GitHub Releases](https://github.com/Fadedlimes/FB-01-Editor/releases) page:
+
+- **Windows**: `.exe` installer or portable `.exe`
+- **macOS**: `.dmg`
+- **Linux**: `.AppImage` or `.deb`
+
+Notes on unsigned indie builds:
+
+- **Windows SmartScreen**: click "More info" → "Run anyway".
+- **macOS Gatekeeper**: right-click the app → "Open", or run `xattr -cr /Applications/FB-01\ Editor.app`.
+
+## Developer Setup
+
+```bash
+npm install && npm start
+```
+
+Node.js 20+ required. Prebuilt installers are not bundled in the repo yet.
+
+## Release Tagging
+
+```bash
+git tag v1.0.0 && git push --tags
+```
+
+This triggers the 3-OS GitHub Actions release workflow.
 
 MIT — see [LICENSE](./LICENSE).
